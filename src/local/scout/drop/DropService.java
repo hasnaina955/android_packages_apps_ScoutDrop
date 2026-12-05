@@ -138,12 +138,14 @@ public final class DropService extends Service {
                 startSend(intent);
                 break;
             case CANCEL_SEND:
-                new Thread(() -> DropClient.run("cancel")).start();
+                if (sender != null) new Thread(() -> DropClient.run("cancel")).start();
+                else stopIfIdle(); // nothing to cancel: don't leave a started service behind
                 break;
             case ACCEPT:
             case DECLINE:
                 nm.cancel(ID_ASK);
                 if (receiver != null) receiver.send(ACCEPT.equals(action) ? "accept" : "decline");
+                else stopIfIdle();
                 break;
         }
         return START_NOT_STICKY;
@@ -374,6 +376,7 @@ public final class DropService extends Service {
                     }); }
                 };
                 sender = url != null ? DropClient.stream(sendListener,args.toArray(new String[0])) : DropClient.sendFiles(sendListener,target,files);
+                foreground();
             });
         }).start();
     }
@@ -446,17 +449,27 @@ public final class DropService extends Service {
             new Intent(this, DropService.class).setAction(action), PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /**
+     * The foreground notification describes what the service is doing right now: receiving
+     * (with Turn off), sending only (with Cancel), or briefly starting up (no action). It must
+     * never show the receive status "Off" next to a "Turn off" button while a send runs.
+     */
     private void foreground() {
         Intent open = new Intent(this, MainActivity.class);
-        Notification n = new Notification.Builder(this, CH_STATUS)
+        Notification.Builder b = new Notification.Builder(this, CH_STATUS)
             .setSmallIcon(android.R.drawable.ic_menu_share)
-            .setContentTitle("AirDrop")
-            .setContentText(status)
             .setOngoing(true)
-            .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
-            .addAction(new Notification.Action.Builder(null, "Turn off", self(RECEIVE_OFF)).build())
-            .build();
-        startForeground(ID_FG, n);
+            .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE));
+        if (receiving) {
+            b.setContentTitle("AirDrop receiving").setContentText(status)
+             .addAction(new Notification.Action.Builder(null, "Turn off", self(RECEIVE_OFF)).build());
+        } else if (sender != null) {
+            b.setContentTitle("AirDrop").setContentText("Sending\u2026")
+             .addAction(new Notification.Action.Builder(null, "Cancel", self(CANCEL_SEND)).build());
+        } else {
+            b.setContentTitle("AirDrop").setContentText("Starting\u2026");
+        }
+        startForeground(ID_FG, b.build());
     }
 
     private void setStatus(String s) {
