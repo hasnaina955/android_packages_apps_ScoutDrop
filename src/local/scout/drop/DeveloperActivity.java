@@ -5,7 +5,7 @@ public final class DeveloperActivity extends Activity {
  private final String[] keys={"mode","standalone_freq","flags","tx_rate","tx_air_ahead_us","station","allow_untested","awdl_mac"}; private Uri file; private TextView result; private EditText key,value,peer,values,runs;
  private EditText field(LinearLayout l,String hint){EditText e=new EditText(this);e.setSingleLine();e.setHint(hint);l.addView(e);return e;}
  private void button(LinearLayout l,String text,Runnable action){Button b=new Button(this);b.setText(text);l.addView(b);b.setOnClickListener(v->action.run());}
- @Override public void onCreate(Bundle state){super.onCreate(state);DropClient.init(this);ScrollView scroll=new ScrollView(this);LinearLayout l=new LinearLayout(this);l.setPadding(24,24,24,24);l.setOrientation(1);scroll.addView(l);setContentView(scroll);
+ @Override public void onCreate(Bundle state){super.onCreate(state);DropClient.init(this);ScrollView scroll=new ScrollView(this);LinearLayout l=new LinearLayout(this);l.setOrientation(1);scroll.addView(l);setContentView(scroll);Insets.fit(this,scroll,24);
  Switch transport=new Switch(this);transport.setText("Root debug transport (legacy owly_ctl.sh)");transport.setChecked(DropClient.debug());l.addView(transport);transport.setOnCheckedChangeListener((v,on)->DropService.prefs(this).edit().putBoolean("debug_transport",on).apply());
  key=field(l,"Key: mode, standalone_freq, flags, tx_rate, tx_air_ahead_us"); value=field(l,"Value");result=new TextView(this);l.addView(result);
  button(l,"Get",()->command("get",key.getText().toString()));button(l,"Set",()->command("set",key.getText().toString(),value.getText().toString()));button(l,"Stats",()->command("stats"));
