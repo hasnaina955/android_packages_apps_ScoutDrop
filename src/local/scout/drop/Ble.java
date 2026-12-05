@@ -21,6 +21,25 @@ final class Ble {
 
     static synchronized String start(Context ctx) {
         if (users++ > 0) return null;
+        return begin(ctx);
+    }
+
+    /**
+     * Restart the advert so it reads as a new one (fresh BLE address). A Mac opens its AirDrop
+     * listener when it sees a new AirDrop advert and closes it again within about a minute, so a
+     * long-running advert stops waking it.
+     */
+    static synchronized void kick(Context ctx) {
+        if (users == 0) return;
+        try {
+            if (advertiser != null && callback != null) advertiser.stopAdvertising(callback);
+        } catch (Exception ignored) { }
+        advertiser = null;
+        callback = null;
+        begin(ctx);
+    }
+
+    private static String begin(Context ctx) {
         try {
             BluetoothManager bm = ctx.getSystemService(BluetoothManager.class);
             BluetoothAdapter a = bm == null ? null : bm.getAdapter();

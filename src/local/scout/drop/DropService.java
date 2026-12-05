@@ -27,6 +27,7 @@ import org.json.JSONObject;
  * a notification from here.
  */
 public final class DropService extends Service {
+    private static final long MAC_WAKE_MS = 4000;
     static final String RECEIVE_ON = "local.scout.drop.RECEIVE_ON";
     static final String RECEIVE_OFF = "local.scout.drop.RECEIVE_OFF";
     static final String SEND = "local.scout.drop.SEND";
@@ -339,6 +340,10 @@ public final class DropService extends Service {
         Ble.start(this);
         new Thread(() -> {
             DropClient.Result up = DropClient.run("start");
+            // The Mac only listens for a minute after it sees a new advert; refresh it and give
+            // the Mac time to open its AirDrop listener before owly knocks.
+            Ble.kick(this);
+            try { Thread.sleep(MAC_WAKE_MS); } catch (InterruptedException ignored) { }
             main.post(() -> {
                 if (!up.ok()) { sendDone("Can't send", up.err); return; }
                 List<String> args = new ArrayList<>();
