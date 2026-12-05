@@ -1,7 +1,7 @@
 package local.scout.drop;
 import android.app.*; import android.os.*; import android.content.*; import android.net.Uri; import android.widget.*; import java.util.*; import org.json.*;
 public final class ShareActivity extends Activity {
- private LinearLayout layout; private TextView status; private DropClient browse; private final ArrayList<Uri> uris=new ArrayList<>(); private String url; private boolean ble, sending; private Button cancelButton;
+ private LinearLayout layout; private TextView status; private DropClient browse; private final ArrayList<Uri> uris=new ArrayList<>(); private String url; private boolean ble, sending, done; private Button cancelButton;
  @Override public void onCreate(Bundle b) { super.onCreate(b); DropClient.init(this); layout=new LinearLayout(this); layout.setOrientation(1); layout.setPadding(24,24,24,24); setContentView(layout); status=new TextView(this); status.setText("Looking for devices…"); layout.addView(status);
  Intent i=getIntent(); if(Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) { ArrayList<Uri> u=i.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if(u!=null)uris.addAll(u); } else { Uri u=i.getParcelableExtra(Intent.EXTRA_STREAM); if(u!=null)uris.add(u); else { String t=i.getStringExtra(Intent.EXTRA_TEXT); if(t!=null && (t.startsWith("https://")||t.startsWith("http://")))url=t; } }
  if(uris.isEmpty() && url==null) { status.setText("Share a file or HTTP link."); return; }
@@ -15,7 +15,7 @@ public final class ShareActivity extends Activity {
  /** Browse in 15 s rounds until the user picks a device, so a Mac that wakes late still shows up. */
  private void browse() { if(closed||sending)return; browses++; status.setText(seen.isEmpty()?"Looking for devices…":"Choose a device");
   browse=DropClient.stream(new DropClient.Listener() { public void onEvent(JSONObject e) { if("found".equals(e.optString("event")))runOnUiThread(()->peer(e)); }
-   public void onExit(int c,String err) { runOnUiThread(()->{ if(sending||closed)return; if(c!=0){status.setText("Browse failed: "+err);return;}
+   public void onExit(int c,String err) { runOnUiThread(()->{ if(sending||done||closed)return; if(c!=0){status.setText("Browse failed: "+err);return;}
     if(browses<MAX_BROWSES){ if(seen.isEmpty())Ble.kick(ShareActivity.this); browse(); } else status.setText(seen.isEmpty()?"No devices found. Open AirDrop on the Mac and try again.":"Choose a device"); }); } },"browse","15"); }
  private void peer(JSONObject e) { String id=e.optString("id"); String target=id.length()==17?id:e.optString("addr",id); /* AWDL MAC: the daemon sends with --mac */ String name=e.optString("name",target); if(target.isEmpty()||!seen.add(target))return; status.setText("Choose a device"); Button b=new Button(this); b.setText(name); layout.addView(b); b.setOnClickListener(v->{ b.setEnabled(false); sending=true; status.setText("Preparing files…"); new Thread(()->send(target,name)).start(); }); }
  private void send(String target,String name) {
@@ -23,9 +23,9 @@ public final class ShareActivity extends Activity {
  if(!uris.isEmpty()){ android.content.ClipData clip=android.content.ClipData.newRawUri("files",uris.get(0)); for(int i=1;i<uris.size();i++)clip.addItem(new android.content.ClipData.Item(uris.get(i)));x.setClipData(clip); }
  startForegroundService(x); runOnUiThread(()->{status.setText("Sending to "+name);cancelButton=new Button(this);cancelButton.setText("Cancel");layout.addView(cancelButton);cancelButton.setOnClickListener(v->DropService.command(this,DropService.CANCEL_SEND));});
  }
- private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){String p=i.getStringExtra("progress");if(p!=null)status.setText(p);String r=i.getStringExtra("sendResult");if(r!=null&&sending)finished(r,p);}};
+ private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(done)return;String p=i.getStringExtra("progress");if(p!=null)status.setText(p);String r=i.getStringExtra("sendResult");if(r!=null&&sending)finished(r,p);}};
  /** The send ended: say how, swap Cancel for Done, and close by itself after a delivery. */
- private void finished(String result,String text) { sending=false; boolean ok="delivered".equals(result);
+ private void finished(String result,String text) { sending=false; done=true; /* the browse that the send replaced exits (often SIGKILL); that is not news */ if(browse!=null){browse.close();browse=null;} boolean ok="delivered".equals(result);
   status.setText((ok?"\u2713 ":"")+(text==null?result:text)); if(cancelButton!=null){layout.removeView(cancelButton);cancelButton=null;}
   for(int k=layout.getChildCount()-1;k>0;k--)layout.removeViewAt(k); /* drop the device list: this share is over */
   Button done=new Button(this); done.setText(ok?"Done":"Close"); done.setOnClickListener(v->finish()); layout.addView(done);
