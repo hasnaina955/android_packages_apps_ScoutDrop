@@ -350,7 +350,7 @@ public final class DropService extends Service {
             Ble.kick(this);
             try { Thread.sleep(MAC_WAKE_MS); } catch (InterruptedException ignored) { }
             main.post(() -> {
-                if (!up.ok()) { sendDone("Can't send", up.err); return; }
+                if (!up.ok()) { sendDone("Can't send", up.err, "failed"); return; }
                 List<String> args = new ArrayList<>();
                 if (url != null) { args.add("sendurl"); args.add(target); args.add(url); }
 
@@ -368,9 +368,9 @@ public final class DropService extends Service {
                         }
                     }); }
                     @Override public void onExit(int code, String err) { main.post(() -> {
-                        if ("delivered".equals(result)) sendDone("Sent to " + name, null);
-                        else if ("declined".equals(result)) sendDone(name + " declined", null);
-                        else sendDone("Couldn't send to " + name, result != null ? result : err);
+                        if ("delivered".equals(result)) sendDone("Sent to " + name, null, "delivered");
+                        else if ("declined".equals(result)) sendDone(name + " declined", null, "declined");
+                        else sendDone("Couldn't send to " + name, result != null ? result : err, "failed");
                     }); }
                 };
                 sender = url != null ? DropClient.stream(sendListener,args.toArray(new String[0])) : DropClient.sendFiles(sendListener,target,files);
@@ -398,12 +398,12 @@ public final class DropService extends Service {
         return "application/octet-stream";
     }
 
-    private void sendDone(String title, String text) {
+    private void sendDone(String title, String text, String outcome) {
         sender = null;
         Ble.stop();
         nm.cancel(ID_SEND);
         done(title, text, null);
-        sendBroadcast(new Intent(STATE_CHANGED).setPackage(getPackageName()).putExtra("progress",title+(text==null?"":": "+text)));
+        sendBroadcast(new Intent(STATE_CHANGED).setPackage(getPackageName()).putExtra("progress",title+(text==null?"":": "+text)).putExtra("sendResult",outcome));
         stopIfIdle();
     }
 
