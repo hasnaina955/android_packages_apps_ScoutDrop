@@ -54,6 +54,10 @@ public final class DropService extends Service {
     private final android.content.BroadcastReceiver coexist = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             String a=i.getAction(); String why=null;
+            if (android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED.equals(a)) {
+                if (i.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE,-1)==android.bluetooth.BluetoothAdapter.STATE_ON) Ble.onBluetoothOn(c);
+                return;
+            }
             if (Intent.ACTION_AIRPLANE_MODE_CHANGED.equals(a) && i.getBooleanExtra("state",false)) why="Airplane mode is on";
             if ("android.net.wifi.WIFI_AP_STATE_CHANGED".equals(a) && i.getIntExtra("wifi_state",0)==13) why="Hotspot is active";
             if (android.net.wifi.p2p.WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION.equals(a)) {
@@ -81,6 +85,7 @@ public final class DropService extends Service {
         DropClient.init(this);
         android.content.IntentFilter filter=new android.content.IntentFilter();
         filter.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
+        filter.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
         filter.addAction("android.net.wifi.WIFI_AP_STATE_CHANGED");
         filter.addAction(android.net.wifi.p2p.WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION);
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(coexist,filter,Context.RECEIVER_EXPORTED);

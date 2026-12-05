@@ -18,6 +18,9 @@ final class Ble {
     private static int users;
     private static BluetoothLeAdvertiser advertiser;
     private static AdvertiseCallback callback;
+    private static long startedAt;
+    /** A stop sent before an async start completes is ignored and orphans the advert. */
+    private static final long MIN_RESTART_MS = 3000;
 
     static synchronized String start(Context ctx) {
         if (users++ > 0) return null;
@@ -31,6 +34,7 @@ final class Ble {
      */
     static synchronized void kick(Context ctx) {
         if (users == 0) return;
+        if (callback != null && android.os.SystemClock.elapsedRealtime() - startedAt < MIN_RESTART_MS) return;
         try {
             if (advertiser != null && callback != null) advertiser.stopAdvertising(callback);
         } catch (Exception ignored) { }
@@ -57,12 +61,21 @@ final class Ble {
                 @Override public void onStartFailure(int e) { Log.w(Owly.TAG, "BLE advert failed " + e); }
             };
             advertiser.startAdvertising(s, d, callback);
+            startedAt = android.os.SystemClock.elapsedRealtime();
             return null;
         } catch (SecurityException e) {
             return "Bluetooth permission missing";
         } catch (Exception e) {
             return "BLE: " + e.getMessage();
         }
+    }
+
+    /** Bluetooth came back on: the old advert died with the stack, so start again if in use. */
+    static synchronized void onBluetoothOn(Context ctx) {
+        if (users == 0) return;
+        advertiser = null;
+        callback = null;
+        begin(ctx);
     }
 
     static synchronized void stop() {
