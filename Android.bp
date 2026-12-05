@@ -13,6 +13,7 @@ android_app {
 prebuilt_etc {
     name: "privapp-permissions-scoutdrop",
     src: "privapp-permissions-scoutdrop.xml",
+    filename_from_src: true,
     sub_dir: "permissions",
     system_ext_specific: true,
 }
@@ -20,6 +21,7 @@ prebuilt_etc {
 prebuilt_etc {
     name: "scoutdrop-control-permission",
     src: "scoutdrop-control-permission.xml",
+    filename_from_src: true,
     sub_dir: "permissions",
     system_ext_specific: true,
 }
