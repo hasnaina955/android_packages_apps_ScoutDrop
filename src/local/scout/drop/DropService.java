@@ -277,7 +277,7 @@ public final class DropService extends Service {
                     JSONObject f=files!=null?files.getJSONObject(i):null;
                     String path=paths!=null?paths.optString(i):null;
                     String name=f!=null?f.optString("name","file"):new java.io.File(path).getName();
-                    String mime=f!=null?f.optString("mime","application/octet-stream"):"application/octet-stream";
+                    String mime=mimeFor(name,f!=null?f.optString("mime",null):null);
                     android.content.ContentValues values=new android.content.ContentValues();
                     values.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,name);
                     values.put(android.provider.MediaStore.Downloads.MIME_TYPE,mime);
@@ -371,6 +371,26 @@ public final class DropService extends Service {
                 sender = url != null ? DropClient.stream(sendListener,args.toArray(new String[0])) : DropClient.sendFiles(sendListener,target,files);
             });
         }).start();
+    }
+
+    /**
+     * The sender's MIME type when it is specific; otherwise one from the file extension. macOS
+     * labels many types (Markdown, source code, ...) only with a UTI, which arrives as
+     * application/octet-stream, and MediaStore then files them without a usable type.
+     */
+    static String mimeFor(String name, String sent) {
+        if (sent != null && !sent.isEmpty() && !"application/octet-stream".equals(sent)) return sent;
+        int dot = name == null ? -1 : name.lastIndexOf('.');
+        if (dot >= 0) {
+            String ext = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+            String m = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (m != null) return m;
+            switch (ext) {
+                case "md": case "markdown": return "text/markdown";
+                case "log": case "conf": case "ini": case "toml": case "yaml": case "yml": return "text/plain";
+            }
+        }
+        return "application/octet-stream";
     }
 
     private void sendDone(String title, String text) {
